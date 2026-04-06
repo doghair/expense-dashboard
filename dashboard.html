@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial Intelligence | Q1 2025 Dashboard</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.24.0/babel.min.js"></script>
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <style>
+        body { background: #f1f5f9; color: #0f172a; min-height: 100vh; font-family: 'Outfit', sans-serif; }
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .bar-cursor { cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+        const { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } = window.Recharts;
+
+        try {
+
+        const Icons = {
+            TrendingUp:   () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>,
+            TrendingDown: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6"/></svg>,
+            DollarSign:   () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>,
+            PieChart:     () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>,
+            Search:       () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>,
+            AlertCircle:  () => <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>,
+            Scissors:     () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"/></svg>,
+            Filter:       () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>,
+            X:            () => <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+        };
+        const { TrendingUp, TrendingDown, DollarSign, PieChart: PieIcon, Search, AlertCircle, Scissors, Filter, X } = Icons;
+
+        const CustomTooltip = ({ active, payload, label }) => {
+            if (!active || !payload?.length) return null;
+            return (
+                <div style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:'0.75rem',padding:'10px 14px',boxShadow:'0 4px 12px rgba(0,0,0,0.1)'}}>
+                    <p style={{fontWeight:600,color:'#334155',marginBottom:'6px',fontSize:'13px'}}>{label}</p>
+                    {payload.map((e,i) => (
+                        <p key={i} style={{color:e.color||e.fill,fontSize:'13px',fontWeight:500,display:'flex',justifyContent:'space-between',gap:'16px'}}>
+                            <span>{e.name}:</span>
+                            <span>${Number(e.value).toLocaleString(undefined,{maximumFractionDigits:0})}</span>
+                        </p>
+                    ))}
+                </div>
+            );
+        };
+
+        const Dashboard = () => {
+            const [data, setData]               = useState([]);
+            const [loading, setLoading]         = useState(true);
+            const [error, setError]             = useState(null);
+            const [searchTerm, setSearchTerm]   = useState("");
+            const [categoryFilter, setCategoryFilter] = useState("All");
+            const ledgerRef = useRef(null);
+            const SAVINGS_GOAL = 12000;
+
+            useEffect(() => {
+                window.Papa.parse("consultancy_financials_2025.csv", {
+                    download: true, header: true, dynamicTyping: true, skipEmptyLines: true,
+                    complete: r => { setData(r.data); setLoading(false); },
+                    error:   () => { setError("Could not load CSV. Run: python -m http.server 8000"); setLoading(false); }
+                });
+            }, []);
+
+            const handleBarClick = (barData) => {
+                if (!barData?.name) return;
+                setCategoryFilter(barData.name);
+                setTimeout(() => ledgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+            };
+
+            const metrics = useMemo(() => {
+                if (!data.length) return null;
+                let revenue = 0, expense = 0;
+                const monthlyData = {}, categoryExpense = {};
+                const vendors = new Set();
+                const savingsOpportunities = [];
+                let savingsTotal = 0;
+
+                data.forEach(row => {
+                    if (!row.date || !row.type) return;
+                    const amt = parseFloat(row.amount);
+                    if (isNaN(amt)) return;
+                    const month = String(row.date).substring(0, 7);
+                    if (!monthlyData[month]) monthlyData[month] = { month, income: 0, expense: 0, profit: 0 };
+                    vendors.add(row.vendor_client || "Unknown");
+
+                    if (row.type === 'Income') {
+                        revenue += amt;
+                        monthlyData[month].income += amt;
+                        monthlyData[month].profit += amt;
+                    } else if (row.type === 'Expense') {
+                        const a = Math.abs(amt);
+                        expense += a;
+                        monthlyData[month].expense += a;
+                        monthlyData[month].profit -= a;
+                        const cat = row.category || 'Uncategorized';
+                        categoryExpense[cat] = (categoryExpense[cat] || 0) + a;
+
+                        const notes  = String(row.notes || "").toLowerCase();
+                        const subcat = String(row.subcategory || "").toLowerCase();
+                        let isTarget = false, reason = "", severity = "low";
+                        if (cat === 'Software & Subscriptions' && notes.match(/redundant|overlap|3rd|4th|low usage/i)) {
+                            isTarget = true; reason = `Unused/Redundant Tool (${row.notes})`; severity = "high";
+                        } else if (cat === 'Meals' && subcat === 'client meals' && a > 150) {
+                            isTarget = true; reason = "Lavish Client Dining"; severity = "medium";
+                        } else if (cat === 'Travel & Entertainment' && a > 300) {
+                            isTarget = true; reason = "High T&E Expense"; severity = "low";
+                        }
+                        if (isTarget) { savingsOpportunities.push({ ...row, absAmt: a, reason, severity }); savingsTotal += a; }
+                    }
+                });
+
+                return {
+                    revenue, expense,
+                    profit: revenue - expense,
+                    margin: revenue > 0 ? ((revenue - expense) / revenue) * 100 : 0,
+                    monthlyTrend: Object.values(monthlyData).sort((a,b) => a.month.localeCompare(b.month)),
+                    categoryBreakdown: Object.entries(categoryExpense).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value).slice(0,8),
+                    allCategories: Object.keys(categoryExpense).sort(),
+                    savingsOpportunities: savingsOpportunities.sort((a,b)=>b.absAmt-a.absAmt),
+                    savingsTotal, vendorCount: vendors.size
+                };
+            }, [data]);
+
+            const filteredTransactions = useMemo(() => {
+                let f = data.filter(r => r.date && r.type);
+                if (categoryFilter !== "All") f = f.filter(r => r.category === categoryFilter);
+                if (searchTerm) {
+                    const t = searchTerm.toLowerCase();
+                    f = f.filter(r =>
+                        String(r.vendor_client||"").toLowerCase().includes(t) ||
+                        String(r.description||"").toLowerCase().includes(t) ||
+                        String(r.notes||"").toLowerCase().includes(t)
+                    );
+                }
+                return f.sort((a,b) => new Date(b.date) - new Date(a.date));
+            }, [data, searchTerm, categoryFilter]);
+
+            if (loading) return (
+                <div className="flex h-screen items-center justify-center bg-slate-50">
+                    <div className="flex flex-col items-center gap-3">
+                        <div className="w-9 h-9 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                        <p className="text-slate-500 font-medium text-sm">Crunching the numbers...</p>
+                    </div>
+                </div>
+            );
+
+            if (error) return (
+                <div className="flex h-screen items-center justify-center p-6 bg-slate-50">
+                    <div className="card p-8 max-w-md text-center flex flex-col items-center gap-4">
+                        <div className="text-red-400"><AlertCircle /></div>
+                        <h2 className="text-lg font-semibold text-slate-800">Cannot Load Data</h2>
+                        <p className="text-slate-500 text-sm">{error}</p>
+                        <code className="bg-slate-100 rounded-lg px-4 py-2 text-sm text-slate-700 w-full text-left block">python -m http.server 8000</code>
+                    </div>
+                </div>
+            );
+
+            const StatCard = ({ title, amount, labelAmount, icon: Icon, accent, highlight = false }) => (
+                <div className={`card p-5 relative overflow-hidden group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${highlight ? 'ring-2 ring-indigo-400/40' : ''}`}>
+                    <div className="absolute top-0 right-0 p-3 opacity-[0.04] group-hover:opacity-[0.07] transition-opacity" style={{color: accent, transform:'scale(3.5)', transformOrigin:'top right'}}>
+                        <Icon />
+                    </div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">{title}</p>
+                    <h3 className="text-3xl font-bold text-slate-900 mb-1">{typeof amount === 'number' ? `$${Math.round(amount).toLocaleString()}` : amount}</h3>
+                    <p className="text-sm font-medium" style={{color: accent}}>{labelAmount}</p>
+                </div>
+            );
+
+            const pct = Math.min(100, (metrics.savingsTotal / SAVINGS_GOAL) * 100);
+
+            return (
+                <div className="min-h-screen bg-slate-100">
+
+                    {/* ── Sticky Header ── */}
+                    <header className="sticky top-0 z-50 bg-white border-b border-slate-200" style={{boxShadow:'0 1px 4px rgba(0,0,0,0.07)'}}>
+                        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-2.5">
+                                <div className="text-indigo-600"><PieIcon /></div>
+                                <div>
+                                    <span className="text-base font-bold text-slate-900">Financial Intelligence</span>
+                                    <span className="hidden sm:inline text-slate-400 text-xs ml-2">Q1 2025 · 2 FT, 1 PT · {metrics.vendorCount} vendors</span>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-5">
+                                <div className="hidden sm:flex flex-col items-end">
+                                    <span className="text-xs text-slate-400 uppercase font-semibold leading-none mb-0.5">Cuts Found</span>
+                                    <span className="text-sm font-bold text-amber-600">${Math.round(metrics.savingsTotal).toLocaleString()} <span className="text-slate-400 font-normal">/ ${SAVINGS_GOAL.toLocaleString()}</span></span>
+                                </div>
+                                <div className="h-7 w-px bg-slate-200 hidden sm:block"></div>
+                                <div className="flex flex-col items-end">
+                                    <span className="text-xs text-slate-400 uppercase font-semibold leading-none mb-0.5">Margin</span>
+                                    <span className={`text-sm font-bold ${metrics.margin >= 12 ? 'text-emerald-600' : 'text-red-500'}`}>
+                                        {metrics.margin.toFixed(1)}% <span className="text-slate-400 text-xs font-normal">/ 12% target</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* ── Main Content ── */}
+                    <main className="max-w-7xl mx-auto px-4 md:px-6 py-6 space-y-6 pb-20">
+
+                        {/* KPI Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <StatCard title="Total Revenue"  amount={metrics.revenue}  labelAmount="Ann. Proj: $600K"                         icon={TrendingUp}   accent="#10b981" />
+                            <StatCard title="Total Expenses" amount={metrics.expense}  labelAmount={`Top: ${metrics.categoryBreakdown[0]?.name}`} icon={TrendingDown}  accent="#ef4444" />
+                            <StatCard title="Net Profit"     amount={metrics.profit}   labelAmount="Actual Q1"                                icon={DollarSign}   accent="#6366f1" />
+                            <StatCard title="Profit Margin"  amount={`${metrics.margin.toFixed(1)}%`} labelAmount={`Gap to 12%: ${(12-metrics.margin).toFixed(1)}pp`} icon={PieIcon} accent={metrics.margin>=12?'#10b981':'#f59e0b'} highlight={metrics.margin<12} />
+                        </div>
+
+                        {/* Savings Finder */}
+                        <div className="card overflow-hidden">
+                            <div className="flex flex-col lg:flex-row gap-5 items-start lg:items-center px-6 py-5 bg-amber-50 border-b border-amber-100" style={{borderLeft:'4px solid #f59e0b'}}>
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <div className="text-amber-600"><Scissors /></div>
+                                        <h2 className="text-base font-bold text-slate-900">Savings Finder</h2>
+                                    </div>
+                                    <p className="text-sm text-slate-600">Analyzed {metrics.vendorCount} vendors — found <span className="font-semibold text-amber-700">redundant software</span> and <span className="font-semibold text-amber-700">excess discretionary spend</span>.</p>
+                                </div>
+                                <div className="shrink-0 flex items-center gap-3 bg-white px-4 py-3 rounded-xl border border-amber-200">
+                                    <div>
+                                        <p className="text-xs text-slate-500 font-medium">Identified Cuts</p>
+                                        <p className="text-2xl font-bold text-amber-600">${Math.round(metrics.savingsTotal).toLocaleString()}</p>
+                                    </div>
+                                    <div className="w-10 h-10 rounded-full border-4 border-amber-100 relative overflow-hidden flex items-center justify-center bg-white">
+                                        <div className="absolute bottom-0 left-0 w-full bg-amber-400 transition-all duration-700" style={{height:`${pct}%`}}></div>
+                                        <span className="relative z-10 text-xs font-bold text-slate-800">{Math.round(pct)}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm text-left">
+                                    <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                                        <tr>
+                                            <th className="px-6 py-3 font-semibold">Priority</th>
+                                            <th className="px-6 py-3 font-semibold">Vendor / Item</th>
+                                            <th className="px-6 py-3 font-semibold">Category</th>
+                                            <th className="px-6 py-3 font-semibold">Reason</th>
+                                            <th className="px-6 py-3 font-semibold text-right">Potential Savings</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {metrics.savingsOpportunities.slice(0,5).map((opp,idx) => (
+                                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                                <td className="px-6 py-3">
+                                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${opp.severity==='high'?'bg-red-50 text-red-600 border-red-200':opp.severity==='medium'?'bg-amber-50 text-amber-700 border-amber-200':'bg-blue-50 text-blue-600 border-blue-200'}`}>
+                                                        {opp.severity.toUpperCase()}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-3 font-medium text-slate-800">{opp.vendor_client||opp.description}</td>
+                                                <td className="px-6 py-3 text-slate-600">{opp.category}</td>
+                                                <td className="px-6 py-3 text-amber-700 text-xs">{opp.reason}</td>
+                                                <td className="px-6 py-3 text-right font-semibold text-emerald-600">${Math.round(opp.absAmt).toLocaleString()}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                                {metrics.savingsOpportunities.length > 5 && (
+                                    <div className="px-6 py-2 text-center text-xs text-slate-400 bg-slate-50 border-t border-slate-100">
+                                        +{metrics.savingsOpportunities.length - 5} more opportunities in the transaction log
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Charts */}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                            {/* Income vs Expense Trend */}
+                            <div className="card p-5 flex flex-col">
+                                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-4">Income vs Expense Trend</h3>
+                                <div className="flex-1 min-h-[280px]">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <AreaChart data={metrics.monthlyTrend} margin={{top:10,right:10,left:0,bottom:0}}>
+                                            <defs>
+                                                <linearGradient id="gInc" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%"  stopColor="#10b981" stopOpacity={0.18}/>
+                                                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                                                </linearGradient>
+                                                <linearGradient id="gExp" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%"  stopColor="#ef4444" stopOpacity={0.13}/>
+                                                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false}/>
+                                            <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false}/>
+                                            <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} tickFormatter={v=>`$${v/1000}k`}/>
+                                            <Tooltip content={<CustomTooltip/>}/>
+                                            <Legend wrapperStyle={{paddingTop:'14px',fontSize:'13px'}}/>
+                                            <Area type="monotone" dataKey="income"  name="Income"  stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#gInc)"/>
+                                            <Area type="monotone" dataKey="expense" name="Expense" stroke="#ef4444" strokeWidth={2.5} fillOpacity={1} fill="url(#gExp)"/>
+                                        </AreaChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+
+                            {/* Top Expense Categories — clickable */}
+                            <div className="card p-5 flex flex-col">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Top Expense Categories</h3>
+                                    <span className="text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full font-medium">Click bar to filter ledger</span>
+                                </div>
+                                <div className="flex-1 min-h-[280px]">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={metrics.categoryBreakdown} layout="vertical" margin={{top:0,right:30,left:40,bottom:0}}>
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} vertical={true}/>
+                                            <XAxis type="number" stroke="#94a3b8" fontSize={12} tickFormatter={v=>`$${v/1000}k`} tickLine={false} axisLine={false}/>
+                                            <YAxis dataKey="name" type="category" stroke="#475569" fontSize={11} tickLine={false} axisLine={false} width={130}/>
+                                            <Tooltip content={<CustomTooltip/>} cursor={{fill:'rgba(99,102,241,0.05)'}}/>
+                                            <Bar dataKey="value" name="Amount" radius={[0,4,4,0]} onClick={handleBarClick} className="bar-cursor">
+                                                {metrics.categoryBreakdown.map((entry,i) => (
+                                                    <Cell key={`c-${i}`}
+                                                        fill={categoryFilter === entry.name ? '#4338ca' : '#818cf8'}
+                                                        opacity={categoryFilter !== "All" && categoryFilter !== entry.name ? 0.35 : 1}
+                                                    />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* General Ledger */}
+                        <div ref={ledgerRef} className="card flex flex-col">
+                            <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide">General Ledger</h3>
+                                    {categoryFilter !== "All" && (
+                                        <button
+                                            onClick={() => setCategoryFilter("All")}
+                                            className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-700 text-xs font-semibold px-2.5 py-1 rounded-full hover:bg-indigo-200 transition-colors"
+                                        >
+                                            {categoryFilter} <X/>
+                                        </button>
+                                    )}
+                                    <span className="text-xs text-slate-400">{filteredTransactions.length} transactions</span>
+                                </div>
+                                <div className="flex items-center gap-2 w-full sm:w-auto">
+                                    <div className="relative flex-1 sm:w-60">
+                                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><Search/></div>
+                                        <input
+                                            type="text"
+                                            placeholder="Search vendor, desc..."
+                                            value={searchTerm}
+                                            onChange={e => setSearchTerm(e.target.value)}
+                                            className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-lg pl-9 pr-4 py-2 outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 placeholder:text-slate-400"
+                                        />
+                                    </div>
+                                    <div className="relative">
+                                        <select
+                                            value={categoryFilter}
+                                            onChange={e => setCategoryFilter(e.target.value)}
+                                            className="appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg pl-3 pr-9 py-2 outline-none focus:border-indigo-400"
+                                        >
+                                            <option value="All">All Categories</option>
+                                            {metrics.allCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                                        </select>
+                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"><Filter/></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="overflow-x-auto" style={{maxHeight:'520px',overflowY:'auto'}}>
+                                <table className="w-full text-sm text-left">
+                                    <thead className="text-xs text-slate-500 uppercase bg-white border-b border-slate-200 sticky top-0 z-10">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">Date</th>
+                                            <th className="px-5 py-3 font-semibold">Type</th>
+                                            <th className="px-5 py-3 font-semibold">Category</th>
+                                            <th className="px-5 py-3 font-semibold">Vendor</th>
+                                            <th className="px-5 py-3 font-semibold">Description</th>
+                                            <th className="px-5 py-3 font-semibold text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {filteredTransactions.slice(0,50).map((row,idx) => (
+                                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                                <td className="px-5 py-2.5 text-slate-500 whitespace-nowrap font-medium">{row.date}</td>
+                                                <td className="px-5 py-2.5">
+                                                    <span className={`px-2 py-0.5 rounded text-xs font-semibold border ${row.type==='Income'?'bg-emerald-50 text-emerald-700 border-emerald-200':'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                                                        {row.type}
+                                                    </span>
+                                                </td>
+                                                <td className="px-5 py-2.5 text-slate-600">
+                                                    {row.category}
+                                                    {row.notes && <span className="block text-xs text-slate-400 mt-0.5 max-w-[180px] truncate" title={row.notes}>{row.notes}</span>}
+                                                </td>
+                                                <td className="px-5 py-2.5 font-medium text-slate-800">{row.vendor_client}</td>
+                                                <td className="px-5 py-2.5 text-slate-500 max-w-xs truncate" title={row.description}>{row.description}</td>
+                                                <td className={`px-5 py-2.5 text-right font-semibold whitespace-nowrap ${row.type==='Income'?'text-emerald-600':'text-slate-700'}`}>
+                                                    {row.type==='Income'?'+':''}${Math.abs(row.amount||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {filteredTransactions.length === 0 && (
+                                            <tr><td colSpan="6" className="px-5 py-10 text-center text-slate-400">No transactions match your filters.</td></tr>
+                                        )}
+                                        {filteredTransactions.length > 50 && (
+                                            <tr><td colSpan="6" className="px-5 py-3 text-center text-xs text-slate-400 bg-slate-50 border-t border-slate-100">
+                                                Showing 50 most recent · {filteredTransactions.length - 50} more match this filter
+                                            </td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </main>
+                </div>
+            );
+        };
+
+        const root = window.ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Dashboard />);
+        } catch (err) {
+            document.getElementById('root').innerHTML = `<div style="color:red;padding:20px;font-family:monospace"><h2>Script Error:</h2><pre>${err.stack}</pre></div>`;
+            console.error(err);
+        }
+    </script>
+</body>
+</html>
